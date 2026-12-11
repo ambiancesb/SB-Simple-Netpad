@@ -90,7 +90,7 @@ Main entry: [`lib/main.dart`](lib/main.dart).
 
 ## Security note
 
-v1 uses unencrypted `ws://` on the local network. Do not use on untrusted networks.
+1.0.1 development hardens approval and protocol validation, but still uses unencrypted `ws://`. Do not use with sensitive notes or on untrusted networks. Authenticated encryption is a release blocker. See [SECURITY.md](SECURITY.md).
 
 ## Changelog
 

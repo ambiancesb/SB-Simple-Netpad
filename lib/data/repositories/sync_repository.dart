@@ -54,6 +54,8 @@ class SyncRepository extends ChangeNotifier {
   final Map<String, _PeerLink> _linksByPeerId = {};
   final Map<String, String> _connectionToPeerId = {};
   final Map<String, String> _pendingOutboundRequestId = {};
+  final Map<String, ProtocolMessage> _pendingInbound = {};
+  final Set<String> _approvedOutbound = {};
 
   void Function(
     String fromId,
@@ -69,6 +71,9 @@ class SyncRepository extends ChangeNotifier {
   }
 
   Future<void> connectAndRequestPair(Peer peer) async {
+    if (_linksByPeerId.containsKey(peer.id)) {
+      throw StateError('Peer already connecting or connected');
+    }
     final refreshed = peer.isManual
         ? peer
         : await _discovery.refreshPeerForConnect(peer.id) ?? peer;
@@ -83,7 +88,11 @@ class SyncRepository extends ChangeNotifier {
     final requestId = const Uuid().v4();
     final hostInUri = PeerHostResolver.formatForWebSocket(host);
     final uri = Uri.parse('ws://$hostInUri:${refreshed.port}/ws');
-    final socket = await WebSocket.connect(uri.toString());
+    final socket = await WebSocket.connect(uri.toString()).timeout(const Duration(seconds: 15));
+    if (_linksByPeerId.containsKey(peer.id)) {
+      await socket.close();
+      throw StateError('Peer already connecting or connected');
+    }
     final connectionId = 'out_${peer.id}';
     _pendingOutboundRequestId[connectionId] = requestId;
 
@@ -128,6 +137,15 @@ class SyncRepository extends ChangeNotifier {
     required String fromName,
     required bool accepted,
   }) {
+    final pending = _pendingInbound.remove(connectionId);
+    if (pending == null || pending.payload['requestId'] != requestId ||
+        pending.payload['fromId'] != fromId || pending.payload['fromName'] != fromName) {
+      return;
+    }
+    if (_linksByPeerId.containsKey(fromId)) {
+      unawaited(_server.closeConnection(connectionId));
+      return;
+    }
     if (accepted) {
       final token = const Uuid().v4();
       final link = _PeerLink(
@@ -235,20 +253,27 @@ class SyncRepository extends ChangeNotifier {
         final requestId = message.payload['requestId'] as String? ?? '';
         final fromId = message.payload['fromId'] as String? ?? '';
         final fromName = message.payload['fromName'] as String? ?? 'Unknown';
+        if (isOutbound || _connectionToPeerId.containsKey(connectionId) ||
+            _pendingInbound.containsKey(connectionId) || fromId == instanceId ||
+            _linksByPeerId.containsKey(fromId)) return;
+        _pendingInbound[connectionId] = message;
         onIncomingPairRequest?.call(fromId, fromName, requestId, connectionId);
-        _connectionToPeerId[connectionId] = fromId;
       case MessageTypes.pairResponse:
-        final accepted = message.payload['accepted'] as bool? ?? false;
+        if (!isOutbound || _pendingOutboundRequestId[connectionId] != message.payload['requestId'] ||
+            _approvedOutbound.contains(connectionId)) return;
+        final accepted = message.payload['accepted'] as bool;
+        if (accepted) _approvedOutbound.add(connectionId);
         final peerId = _connectionToPeerId[connectionId];
         if (peerId != null) {
-          onPairRequestResolved?.call(peerId, accepted);
+          if (!accepted) onPairRequestResolved?.call(peerId, false);
           if (!accepted) {
             _cleanupConnection(connectionId);
           }
         }
         _pendingOutboundRequestId.remove(connectionId);
       case MessageTypes.pairComplete:
-        final token = message.payload['sessionToken'] as String? ?? '';
+        if (!isOutbound || !_approvedOutbound.remove(connectionId)) return;
+        final token = message.payload['sessionToken'] as String;
         final peerId = _connectionToPeerId[connectionId];
         if (peerId == null) return;
         var link = _linksByPeerId[peerId];
@@ -271,6 +296,7 @@ class SyncRepository extends ChangeNotifier {
         if (peer != null) {
           _discovery.markPeerConnected(peer);
         }
+        onPairRequestResolved?.call(peerId, true);
         _sendDocSnapshot(connectionId);
       case MessageTypes.docSnapshot:
       case MessageTypes.docUpdate:
@@ -278,7 +304,7 @@ class SyncRepository extends ChangeNotifier {
         _handleDocMessage(message, connectionId);
       case MessageTypes.peerDisconnect:
         final remoteId = message.payload['peerId'] as String? ?? '';
-        if (remoteId.isNotEmpty) {
+        if (_isAuthenticated(connectionId) && remoteId == _connectionToPeerId[connectionId]) {
           _handleDisconnectByPeerId(remoteId);
         }
       default:
@@ -289,7 +315,9 @@ class SyncRepository extends ChangeNotifier {
   bool _isAuthenticated(String connectionId) {
     final peerId = _connectionToPeerId[connectionId];
     if (peerId == null) return false;
-    return _linksByPeerId[peerId]?.authenticated ?? false;
+    final link = _linksByPeerId[peerId];
+    return link != null && link.authenticated &&
+        (link.inboundConnectionId == connectionId || link.outboundConnectionId == connectionId);
   }
 
   void _handleDocMessage(ProtocolMessage message, String fromConnectionId) {
@@ -312,15 +340,7 @@ class SyncRepository extends ChangeNotifier {
   }
 
   void _relay(ProtocolMessage message, String fromConnectionId) {
-    _server.broadcastExcept(fromConnectionId, message);
-    final fromPeerId = _connectionToPeerId[fromConnectionId];
-    for (final entry in _linksByPeerId.entries) {
-      if (entry.key == fromPeerId) continue;
-      final connId = entry.value.outboundConnectionId;
-      if (connId != null && connId != fromConnectionId) {
-        _sendOnConnection(connId, message);
-      }
-    }
+    _fanOut(message, exceptConnectionId: fromConnectionId, exceptPeerId: _connectionToPeerId[fromConnectionId]);
   }
 
   void _sendDocSnapshot(String connectionId) {
@@ -338,18 +358,12 @@ class SyncRepository extends ChangeNotifier {
     String? exceptConnectionId,
     String? exceptPeerId,
   }) {
-    if (exceptConnectionId != null) {
-      _server.broadcastExcept(exceptConnectionId, message);
-    } else {
-      _server.broadcastToAll(message);
-    }
-
     for (final link in _linksByPeerId.values) {
-      if (!link.authenticated) continue;
-      if (link.peerId == exceptPeerId) continue;
-      final connId = link.outboundConnectionId;
-      if (connId != null && connId != exceptConnectionId) {
-        _sendOnConnection(connId, message);
+      if (!link.authenticated || link.peerId == exceptPeerId) continue;
+      for (final id in [link.inboundConnectionId, link.outboundConnectionId]) {
+        if (id != null && id != exceptConnectionId && _isAuthenticated(id)) {
+          _sendOnConnection(id, message);
+        }
       }
     }
   }
@@ -367,6 +381,9 @@ class SyncRepository extends ChangeNotifier {
   }
 
   void _handleDisconnect(String connectionId) {
+    _pendingInbound.remove(connectionId);
+    _pendingOutboundRequestId.remove(connectionId);
+    _approvedOutbound.remove(connectionId);
     final peerId = _connectionToPeerId.remove(connectionId);
     if (peerId == null) return;
     final link = _linksByPeerId[peerId];
@@ -393,6 +410,9 @@ class SyncRepository extends ChangeNotifier {
   }
 
   void _cleanupConnection(String connectionId) {
+    _pendingInbound.remove(connectionId);
+    _pendingOutboundRequestId.remove(connectionId);
+    _approvedOutbound.remove(connectionId);
     final peerId = _connectionToPeerId.remove(connectionId);
     if (peerId != null) {
       final link = _linksByPeerId.remove(peerId);

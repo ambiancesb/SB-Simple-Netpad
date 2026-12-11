@@ -15,6 +15,8 @@ class LocalServer {
   HttpServer? _server;
   final Map<String, WebSocket> _sockets = {};
   int _connCounter = 0;
+  int _upgrading = 0;
+  static const maxConnections = 32;
 
   MessageHandler? onMessage;
   ConnectionClosedHandler? onConnectionClosed;
@@ -29,7 +31,7 @@ class LocalServer {
   }
 
   Future<void> stop() async {
-    for (final socket in _sockets.values) {
+    for (final socket in _sockets.values.toList()) {
       await socket.close();
     }
     _sockets.clear();
@@ -84,16 +86,34 @@ class LocalServer {
 
     if (request.uri.path == '/ws' &&
         WebSocketTransformer.isUpgradeRequest(request)) {
-      final socket = await WebSocketTransformer.upgrade(request);
+      if (_sockets.length + _upgrading >= maxConnections) {
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        await request.response.close();
+        return;
+      }
+      _upgrading++;
+      final WebSocket socket;
+      try {
+        socket = await WebSocketTransformer.upgrade(request);
+      } catch (_) {
+        return;
+      } finally {
+        _upgrading--;
+      }
       final connectionId = 'in_${++_connCounter}';
       _sockets[connectionId] = socket;
 
       socket.listen(
         (data) {
-          if (data is! String) return;
+          if (data is! String || data.length > ProtocolCodec.maxMessageBytes) {
+            unawaited(socket.close(WebSocketStatus.policyViolation));
+            return;
+          }
           final message = ProtocolCodec.decode(data);
           if (message != null) {
             onMessage?.call(connectionId, message);
+          } else {
+            unawaited(socket.close(WebSocketStatus.policyViolation));
           }
         },
         onDone: () {

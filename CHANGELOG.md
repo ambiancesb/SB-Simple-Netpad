@@ -1,3 +1,10 @@
+# 1.0.1+2 (development)
+
+- Restrict document fan-out to approved connections.
+- Bind pairing responses and completion to pending outbound requests; restrict disconnect messages to their own approved peer.
+- Validate protocol fields and version; bound inbound connection count and decoded message size.
+- Encryption and cryptographic peer authentication remain release blockers. Do not distribute this build as secure.
+
 # Changelog
 
 All notable changes to this project are documented in this file.
