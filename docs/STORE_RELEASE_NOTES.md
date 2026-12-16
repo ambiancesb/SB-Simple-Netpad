@@ -6,7 +6,7 @@ Copy/adapt these into each store console “What’s New” field when uploading
 ## Version
 
 - App version: **1.1.1**
-- Build / versionCode: **5** (`pubspec.yaml` → `1.1.1+5`)
+- Build / versionCode: **6** (`pubspec.yaml` → `1.1.1+6`)
 
 ## Suggested What’s New (English)
 
@@ -14,6 +14,8 @@ SB Simple Netpad 1.1.1 makes mobile dictation available to everyone.
 
 - In-app microphone and system keyboard dictation are free on supported mobile devices.
 - Existing note and peer limits remain unchanged.
+- Protect existing note text during dictation and stop dictation when switching notes.
+- Remove temporary debug logging; improve microphone retry behavior.
 
 Free: unlimited local notes, up to 3 synced notes, 3 LAN peers, and 500 characters
 per note. Netpad Standard is a one-time unlock for unlimited sync, peers, and

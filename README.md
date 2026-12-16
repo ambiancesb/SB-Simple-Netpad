@@ -38,6 +38,10 @@ sudo apt install libsecret-1-dev
 
   Without `libsecret-1-dev`, CMake fails looking for `/usr/include/libsecret-1`.
 
+## Maintenance build 1.1.1+6
+
+Dictation protects existing note text at the character limit, rejects stale replacement ranges, and stops when switching notes. Temporary note-content diagnostics have been disabled. Run `flutter analyze` and `flutter test` before publishing; mobile permission and lifecycle testing on physical devices is still required.
+
 ## Build and run
 
 ```bash

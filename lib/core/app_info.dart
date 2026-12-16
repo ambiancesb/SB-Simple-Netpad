@@ -2,7 +2,7 @@
 abstract final class AppInfo {
   static const name = 'SB Simple Netpad';
   static const version = '1.1.1';
-  static const buildNumber = '5';
+  static const buildNumber = '6';
 
   static String get versionLabel => '$version ($buildNumber)';
 

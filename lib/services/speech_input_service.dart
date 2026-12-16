@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
-import 'package:netpad/core/agent_debug_log.dart';
 import 'package:netpad/core/dictation_hypothesis.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -32,6 +31,9 @@ class SpeechInputService extends ChangeNotifier {
   SpeechToText? _speech;
 
   bool _initialized = false;
+  bool _starting = false;
+  bool _disposed = false;
+  int _generation = 0;
   bool _listening = false;
   String? _lastError;
   String _liveText = '';
@@ -51,7 +53,7 @@ class SpeechInputService extends ChangeNotifier {
   /// Supplies the text offset where the current phrase should be inserted.
   int Function()? getDictationAnchor;
 
-  /// Freemium gate — return false to block starting dictation (e.g. show paywall).
+  /// Optional session readiness check; not a purchase gate.
   Future<bool> Function()? ensureVoiceAllowed;
 
   SpeechToText get _speechOrThrow {
@@ -62,8 +64,9 @@ class SpeechInputService extends ChangeNotifier {
     if (!isSupported) return false;
     if (_initialized) return _speechOrThrow.isAvailable;
 
-    _initialized = true;
-    final ok = await _speechOrThrow.initialize(
+    bool ok;
+    try {
+      ok = await _speechOrThrow.initialize(
       onError: (error) {
         _lastError = error.errorMsg;
         _setListening(false);
@@ -74,6 +77,11 @@ class SpeechInputService extends ChangeNotifier {
         }
       },
     );
+    } catch (_) {
+      ok = false;
+    }
+    if (_disposed) return false;
+    _initialized = ok;
     if (!ok) {
       _lastError = 'Speech recognition is not available on this device';
     }
@@ -90,34 +98,28 @@ class SpeechInputService extends ChangeNotifier {
   }
 
   Future<bool> startListening() async {
-    if (!isSupported) return false;
+    if (!isSupported || _disposed || _starting) return false;
     if (_listening) return true;
+    _starting = true;
+    final generation = ++_generation;
+    try {
 
     final ensure = ensureVoiceAllowed;
     if (ensure != null && !await ensure()) return false;
 
     final ready = await initialize();
     final speech = _speech;
-    if (!ready || speech == null || !speech.isAvailable) return false;
+    if (!ready || speech == null || !speech.isAvailable || _disposed || generation != _generation) return false;
 
     _lastError = null;
     _liveText = '';
     _segmentAnchor = getDictationAnchor?.call();
     _segmentSpan = '';
-    // #region agent log
-    agentDebugLog(
-      location: 'speech_input_service.dart:startListening',
-      message: 'dictation session start',
-      hypothesisId: 'H2',
-      data: {
-        'anchor': _segmentAnchor,
-        'spanLen': _segmentSpan.length,
-      },
-    );
-    // #endregion
 
     final started = await speech.listen(
-      onResult: _onSpeechResult,
+      onResult: (result) {
+        if (!_disposed && generation == _generation) _onSpeechResult(result);
+      },
       listenOptions: SpeechListenOptions(
         listenMode: ListenMode.dictation,
         listenFor: const Duration(minutes: 5),
@@ -127,8 +129,19 @@ class SpeechInputService extends ChangeNotifier {
         autoPunctuation: Platform.isIOS,
       ),
     );
+    if (_disposed || generation != _generation) {
+      await speech.cancel();
+      return false;
+    }
     _setListening(started);
     return started;
+    } catch (_) {
+      _lastError = 'Unable to start speech recognition. Check microphone permissions and try again.';
+      _setListening(false);
+      return false;
+    } finally {
+      _starting = false;
+    }
   }
 
   void _onSpeechResult(SpeechRecognitionResult result) {
@@ -140,30 +153,6 @@ class SpeechInputService extends ChangeNotifier {
       previousRecognized: prevRecognized,
       nextRecognized: words,
     );
-    // #region agent log
-    agentDebugLog(
-      location: 'speech_input_service.dart:_onSpeechResult',
-      message: 'speech result',
-      hypothesisId: 'H1',
-      data: {
-        'anchor': anchor,
-        'isFinal': result.finalResult,
-        'wordsLen': words.length,
-        'wordsTail': words.length > 80 ? words.substring(words.length - 80) : words,
-        'prevSpanLen': prevSpan.length,
-        'prevRecognizedLen': prevRecognized.length,
-        'prevRecognizedTail': prevRecognized.length > 80
-            ? prevRecognized.substring(prevRecognized.length - 80)
-            : prevRecognized,
-        'mergeKind': decision.kind.name,
-        'mergedLen': decision.recognizedWords.length,
-        'mergedTail': decision.recognizedWords.length > 80
-            ? decision.recognizedWords
-                .substring(decision.recognizedWords.length - 80)
-            : decision.recognizedWords,
-      },
-    );
-    // #endregion
     _liveText = words;
 
     if (anchor != null && words.isNotEmpty) {
@@ -192,27 +181,22 @@ class SpeechInputService extends ChangeNotifier {
       _segmentSpan = '';
       _liveText = '';
       _segmentAnchor = getDictationAnchor?.call();
-      // #region agent log
-      agentDebugLog(
-        location: 'speech_input_service.dart:_onSpeechResult:final',
-        message: 're-anchored after final',
-        hypothesisId: 'H4',
-        data: {
-          'newAnchor': _segmentAnchor,
-          'listening': _listening,
-        },
-      );
-      // #endregion
     }
 
     notifyListeners();
   }
 
   Future<void> stopListening() async {
-    if (!_listening) return;
-    await _speech?.stop();
-    _resetSession();
-    _setListening(false);
+    if (!_listening && !_starting) return;
+    ++_generation;
+    try {
+      await _speech?.cancel();
+    } catch (_) {
+      if (!_disposed) _lastError = 'Unable to stop speech recognition.';
+    } finally {
+      _resetSession();
+      _setListening(false);
+    }
   }
 
   void _resetSession() {
@@ -225,11 +209,12 @@ class SpeechInputService extends ChangeNotifier {
     if (_listening == value) return;
     _listening = value;
     if (!value) _resetSession();
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     unawaited(stopListening());
     super.dispose();
   }

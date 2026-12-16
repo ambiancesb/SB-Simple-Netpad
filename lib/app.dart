@@ -108,6 +108,7 @@ class _HomeShellState extends State<_HomeShell> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final FileService _fileService = const FileService();
   final ShareService _shareService = const ShareService();
+  String? _dictationDocumentId;
   final SpeechInputService? _speechInput =
       SpeechInputService.isSupported ? SpeechInputService() : null;
   late final SyncRepository _sync;
@@ -126,28 +127,36 @@ class _HomeShellState extends State<_HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _sync = context.read<SyncRepository>();
     _workspace = context.read<WorkspaceRepository>();
+    _workspace.addListener(_onDictationWorkspaceChanged);
     _sync.onLiveConflict = _resolveLiveConflict;
     _sync.onSnapshotDivergence = _resolveDivergence;
     final speech = _speechInput;
     if (speech != null) {
       speech.getDictationAnchor = () {
         final doc = _workspace.active;
-        return doc?.dictationAnchorOffset() ?? 0;
+        return doc?.id == _dictationDocumentId ? doc?.dictationAnchorOffset() ?? 0 : 0;
       };
       speech.onDictationUpdate = _onDictationUpdate;
       speech.ensureVoiceAllowed = () async {
         if (!mounted) return false;
-        final allowed = await StandardGate.voiceInputAllowed(context);
-        if (allowed && mounted) {
-          FocusManager.instance.primaryFocus?.unfocus();
-        }
-        return allowed;
+        _dictationDocumentId = _workspace.activeId;
+        if (_dictationDocumentId == null) return false;
+        FocusManager.instance.primaryFocus?.unfocus();
+        return true;
       };
     }
   }
 
+  void _onDictationWorkspaceChanged() {
+    if (_dictationDocumentId != null && _workspace.activeId != _dictationDocumentId) {
+      _dictationDocumentId = null;
+      unawaited(_speechInput?.stopListening() ?? Future<void>.value());
+    }
+  }
+
   String _onDictationUpdate(DictationUpdate update) {
-    final doc = context.read<WorkspaceRepository>().active;
+    if (!mounted || _dictationDocumentId == null || _workspace.activeId != _dictationDocumentId) return '';
+    final doc = _workspace.active;
     return doc?.applyDictation(
       anchorOffset: update.anchorOffset,
       previousSpan: update.previousSpan,
@@ -277,6 +286,7 @@ class _HomeShellState extends State<_HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _workspace.removeListener(_onDictationWorkspaceChanged);
     _speechInput?.dispose();
     unawaited(_workspace.flushSaveAll());
     _sync.dispose();

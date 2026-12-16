@@ -14,7 +14,7 @@ for store releases.
 - Remove the keyboard voice heuristic from the editor so normal IME edits are not reverted by a paywall.
 - Remove voice dictation from the Standard paywall and update store documentation.
 - Retain platform microphone/speech permissions and existing free note, sync and peer limits.
-- Build 5; pending build and device validation.
+- Build 6: remove content-bearing debug logging, guard dictation replacement ranges, preserve note suffix at the free limit, stop dictation on note switches, and retry speech initialization. Add portable regression tests and Flutter CI. Pending build and device validation.
 
 ## [1.1.0] - 2026-07-21
 

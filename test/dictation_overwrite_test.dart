@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart' show TextSelection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netpad/core/dictation_hypothesis.dart';
@@ -11,21 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 Future<NoteStorageService> _storage() async {
   SharedPreferences.setMockInitialValues({});
   return NoteStorageService(await SharedPreferences.getInstance());
-}
-
-void _dbg(String message, Map<String, Object?> data, {String hypothesisId = 'H1'}) {
-  final payload = <String, Object?>{
-    'sessionId': '240d60',
-    'runId': 'unit-repro',
-    'hypothesisId': hypothesisId,
-    'location': 'dictation_overwrite_test.dart',
-    'message': message,
-    'data': data,
-    'timestamp': DateTime.now().millisecondsSinceEpoch,
-  };
-  File(
-    '/home/spencer/Coding Projects/SB-Simple-Netpad/.cursor/debug-240d60.log',
-  ).writeAsStringSync('${jsonEncode(payload)}\n', mode: FileMode.append);
 }
 
 /// Mirrors [SpeechInputService._onSpeechResult] span tracking against a doc.
@@ -130,15 +112,11 @@ void main() {
           isFinal: false,
         );
       }
-      _dbg('naive non-cumulative result', {
-        'text': doc.text,
-        'lostAlpha': !doc.text.contains('alpha'),
-      });
       expect(doc.text.contains('alpha'), isFalse);
       expect(doc.text.trim(), 'gamma');
     });
 
-    test('inflated previousSpan length can eat trailing neighbors', () async {
+    test('invalid previous span preserves trailing neighbors', () async {
       final storage = await _storage();
       final doc = DocumentRepository(
         instanceId: 'aaa',
@@ -156,11 +134,16 @@ void main() {
         recognizedWords: 'Y',
         isFinal: false,
       );
-      _dbg('inflated span eats trailing', {
-        'text': doc.text,
-        'lostBB': !doc.text.contains('BB'),
-      }, hypothesisId: 'H5');
-      expect(doc.text.contains('BB'), isFalse);
+      expect(doc.text, 'AAHELLOBB');
+      doc.dispose();
+    });
+
+    test('middle insertion at limit preserves suffix', () async {
+      final doc = DocumentRepository(instanceId: 'aaa', id: 'doc1', title: 'Note', text: 'AA BB', revision: 1, storage: await _storage(), onLocalEditReady: (_, _, _, _) {}, maxCharacters: () => 8);
+      final span = doc.applyDictation(anchorOffset: 3, previousSpan: '', recognizedWords: '123456', isFinal: true);
+      expect(span, '123');
+      expect(doc.text, 'AA 123BB');
+      doc.dispose();
     });
 
     test('written span length matches buffer after truncation', () async {
@@ -183,12 +166,6 @@ void main() {
         recognizedWords: 'ABCDEFGHIJ',
         isFinal: false,
       );
-      _dbg('written span after truncation', {
-        'text': doc.text,
-        'span': span,
-        'spanLen': span.length,
-        'expected': doc.text.length - 6,
-      }, hypothesisId: 'H5');
       expect(doc.text.length, 10);
       expect(span, doc.text.substring(6));
     });
@@ -211,7 +188,6 @@ void main() {
       harness.applyWords('beta', isFinal: false);
       harness.applyWords('gamma', isFinal: true);
 
-      _dbg('fixed non-cumulative result', {'text': doc.text});
       expect(doc.text, contains('alpha'));
       expect(doc.text, contains('beta'));
       expect(doc.text, contains('gamma'));
@@ -235,7 +211,6 @@ void main() {
       harness.applyWords('brown fox jumps over', isFinal: false);
       harness.applyWords('fox jumps over the lazy dog', isFinal: true);
 
-      _dbg('fixed sliding window', {'text': doc.text});
       expect(doc.text, contains('the quick'));
       expect(doc.text, contains('lazy dog'));
       expect(doc.text.contains('brown fox brown fox'), isFalse);
@@ -254,10 +229,6 @@ void main() {
       );
       doc.controller.selection = const TextSelection.collapsed(offset: -1);
       final anchor = doc.dictationAnchorOffset();
-      _dbg('invalid selection anchor', {
-        'anchor': anchor,
-        'textLen': doc.text.length,
-      }, hypothesisId: 'H2');
       expect(anchor, doc.text.length);
     });
   });
