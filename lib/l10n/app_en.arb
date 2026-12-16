@@ -505,7 +505,7 @@
   "settingsStandardSection": "Netpad Standard",
   "settingsStandardUnlocked": "Standard unlocked",
   "settingsFree": "Free",
-  "settingsStandardUnlockedSubtitle": "Unlimited synced notes and peers, skins, history, auto-sync, and voice",
+  "settingsStandardUnlockedSubtitle": "Unlimited synced notes and peers, skins, history, and auto-sync",
   "settingsStandardBuySubtitle": "One-time unlock via your app store",
   "settingsPurchasesUnavailable": "Purchases unavailable on this platform",
   "settingsStandardStoreSubtitle": "Get Standard from the App Store, Google Play, or Microsoft Store",
@@ -596,7 +596,7 @@
     }
   },
   "standardHighlightVersionHistory": "Version history is a Standard feature.",
-  "standardHighlightVoice": "Voice dictation is a Standard feature.",
+  "standardHighlightVoice": "Voice dictation is available in both editions.",
   "standardHighlightAutoSync": "Trusted peer auto-sync is a Standard feature.",
   "standardHighlightSkins": "Extra skins are included with Standard.",
 

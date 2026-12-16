@@ -36,7 +36,7 @@ Use the **same** product id on every store so RevenueCat / in-app copy stay alig
 | Up to 3 connected peers | Extra skins |
 | Default skin + light/dark | Version history |
 | Find/replace, share/export | Trusted peer auto-sync |
-| Manual reconnect | Voice dictation |
+| Manual reconnect, mobile voice dictation | Voice dictation also included |
 
 ## RevenueCat (Apple + Google)
 
@@ -111,7 +111,7 @@ Output: `build/macos/Build/Products/Release/SB Simple Netpad.app`. Enable Harden
 | Deployment | iOS 14.0+, macOS 11.0+ |
 | TLS identity | iOS prefers Keychain (sticky prefs fallback on cancel/failure); macOS uses prefs (avoids ACL prompts under local signing) |
 | iOS file export | No Save/Open — Share only; notes still persist in prefs |
-| Nutrition labels | Disclose local network; microphone + speech recognition on iOS (voice dictation / Standard) |
+| Nutrition labels | Disclose local network; microphone + speech recognition on iOS (voice dictation / both editions) |
 | Signing | Set Development Team in Xcode locally — do not commit team IDs or API keys |
 
 **Google Play Console**
@@ -151,7 +151,7 @@ Disclose freemium clearly in each store listing so review does not treat caps as
 
 Suggested short description snippet:
 
-> Free: unlimited local notes, up to 3 synced notes and 3 connected LAN peers, 500 characters per note. Unlock Netpad Standard once for unlimited synced notes, peers, and note length, plus skins, version history, trusted auto-sync, and voice dictation.
+> Free: unlimited local notes, up to 3 synced notes and 3 connected LAN peers, 500 characters per note. Unlock Netpad Standard once for unlimited synced notes, peers, and note length, plus skins, version history, trusted auto-sync. Mobile voice dictation is included in both editions.
 
 Suggested “What’s New” / privacy / monetization notes:
 

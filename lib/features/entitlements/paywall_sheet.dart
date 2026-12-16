@@ -127,7 +127,6 @@ class _PaywallSheetState extends State<_PaywallSheet> {
             _Benefit(label: l10n.paywallBenefitSkins),
             _Benefit(label: l10n.paywallBenefitHistory),
             _Benefit(label: l10n.paywallBenefitAutoSync),
-            _Benefit(label: l10n.paywallBenefitVoice),
             const SizedBox(height: AppSpacing.xl),
             if (supported) ...[
               FilledButton(

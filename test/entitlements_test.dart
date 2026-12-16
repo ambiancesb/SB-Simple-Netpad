@@ -97,7 +97,10 @@ void main() {
       expect(StandardFeatures.canUseVersionHistory(free), isFalse);
       expect(StandardFeatures.canUseVersionHistory(standard), isTrue);
       expect(StandardFeatures.canUseTrustedAutoSync(free), isFalse);
-      expect(StandardFeatures.canUseVoiceInput(free), isFalse);
+    });
+
+    test('voice input is free for both editions', () {
+      expect(StandardFeatures.canUseVoiceInput(free), isTrue);
       expect(StandardFeatures.canUseVoiceInput(standard), isTrue);
     });
   });

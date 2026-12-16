@@ -2,11 +2,13 @@
 
 A cross-platform LAN notepad built with Flutter. Instances on the same subnet discover each other, require mutual approval before connecting, and share note text with multi-peer relay sync.
 
-**Status:** 1.1.0 store release — phases 1–9 of the roadmap are complete; suitable for daily LAN use on Android, iOS, Windows, and macOS.
+**Status:** 1.1.1 maintenance update (pending validation) — phases 1–9 of the roadmap are complete; suitable for daily LAN use on Android, iOS, Windows, and macOS.
 
 **Platforms:** Android, iOS, Windows, macOS (not web).
 
 ## Features
+
+- **Free mobile dictation:** in-app microphone and system keyboard voice typing are available in both editions on supported Android/iOS devices; normal note limits still apply.
 
 - Line-numbered plain-text editor ([`code_text_field`](https://pub.dev/packages/code_text_field))
 - mDNS/Bonjour discovery via [`bonsoir`](https://pub.dev/packages/bonsoir) (`_sbnetpad._tcp`)

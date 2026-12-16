@@ -58,16 +58,7 @@ abstract final class StandardGate {
     );
   }
 
-  static Future<bool> voiceInputAllowed(BuildContext context) {
-    final entitlements = context.read<EntitlementService>();
-    if (StandardFeatures.canUseVoiceInput(entitlements)) {
-      return Future.value(true);
-    }
-    return showPaywallSheet(
-      context,
-      highlight: context.l10n.standardHighlightVoice,
-    );
-  }
+  static Future<bool> voiceInputAllowed(BuildContext context) async => true;
 
   static Future<bool> trustedAutoSyncAllowed(BuildContext context) {
     final entitlements = context.read<EntitlementService>();

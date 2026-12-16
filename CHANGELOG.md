@@ -8,6 +8,14 @@ for store releases.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-16
+
+- Enable in-app mobile microphone dictation and system keyboard voice typing for Free and Standard users.
+- Remove the keyboard voice heuristic from the editor so normal IME edits are not reverted by a paywall.
+- Remove voice dictation from the Standard paywall and update store documentation.
+- Retain platform microphone/speech permissions and existing free note, sync and peer limits.
+- Build 5; pending build and device validation.
+
 ## [1.1.0] - 2026-07-21
 
 App store launch release (`1.1.0+4`). Stability and release hygiene on top of the

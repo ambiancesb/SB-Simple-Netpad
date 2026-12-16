@@ -1,25 +1,23 @@
 # Store release notes
 
 Copy/adapt these into each store console “What’s New” field when uploading
-**1.1.0**. Keep store text short; link to the app site or privacy URL for detail.
+**1.1.1**. Keep store text short; link to the app site or privacy URL for detail.
 
 ## Version
 
-- App version: **1.1.0**
-- Build / versionCode: **4** (`pubspec.yaml` → `1.1.0+4`)
+- App version: **1.1.1**
+- Build / versionCode: **5** (`pubspec.yaml` → `1.1.1+5`)
 
 ## Suggested What’s New (English)
 
-SB Simple Netpad 1.1.0 is ready for the stores.
+SB Simple Netpad 1.1.1 makes mobile dictation available to everyone.
 
-- Stability fixes for peer discovery, sync reconnect, and trusted devices
-- Fixes for iOS/macOS startup and Keychain/TLS identity handling
-- Clearer free vs Netpad Standard limits and paywall / store links
-- Localization fixes (including Portuguese) and About version branding
+- In-app microphone and system keyboard dictation are free on supported mobile devices.
+- Existing note and peer limits remain unchanged.
 
 Free: unlimited local notes, up to 3 synced notes, 3 LAN peers, and 500 characters
 per note. Netpad Standard is a one-time unlock for unlimited sync, peers, and
-note length, plus skins, version history, trusted auto-sync, and voice dictation.
+note length, plus skins, version history, trusted auto-sync. Mobile dictation is included in both editions.
 
 ## Reviewer notes (paste into App Review / Play notes as needed)
 

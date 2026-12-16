@@ -52,8 +52,8 @@ abstract final class StandardFeatures {
   static bool canUseTrustedAutoSync(EntitlementService entitlements) =>
       entitlements.isStandard;
 
-  static bool canUseVoiceInput(EntitlementService entitlements) =>
-      entitlements.isStandard;
+  /// Dictation is available in both editions on supported devices.
+  static bool canUseVoiceInput(EntitlementService entitlements) => true;
 
   /// If a free user somehow has a Standard skin selected, fall back to default.
   static AppSkin effectiveSkin(

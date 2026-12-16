@@ -836,7 +836,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStandardUnlockedSubtitle =>
-      'Unlimited synced notes and peers, skins, history, auto-sync, and voice';
+      'Unlimited synced notes and peers, skins, history, and auto-sync';
 
   @override
   String get settingsStandardBuySubtitle =>
@@ -1028,7 +1028,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Version history is a Standard feature.';
 
   @override
-  String get standardHighlightVoice => 'Voice dictation is a Standard feature.';
+  String get standardHighlightVoice => 'Voice dictation is available in both editions.';
 
   @override
   String get standardHighlightAutoSync =>
